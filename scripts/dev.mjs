@@ -23,7 +23,7 @@ const vars = processEnv(env);
 const nodeOptions = `${process.env.NODE_OPTIONS ?? ''} --use-system-ca`.trim();
 
 console.log(
-  `\nOpenFieldsTester -> ${env.name}  ${env.host}  terminal ${env.terminalNumber}  amount ${env.amount}\n` +
+  `\nOpenFields example -> ${env.name}  ${env.host}  terminal ${env.terminalNumber}  amount ${env.amount}\n` +
     `  checkout : ${env.frontendUrl}\n  backend  : ${env.serverUrl}\n`,
 );
 
