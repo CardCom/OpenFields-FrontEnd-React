@@ -1,4 +1,4 @@
-# OpenFieldsTester
+# CardCom OpenFields - React example
 
 A merchant checkout that uses CardCom **OpenFields** end to end - React + Vite page hosting the
 CardCom iframes (card number, CVV, Apple Pay, Google Pay, Bit) and a Fastify backend that creates
