@@ -92,6 +92,13 @@ export const cardFieldCss = `
   ${noAutofillTint('.cardNumber')}
 `;
 
+// reCAPTCHA iframe (reCaptchaFieldCSS): <body> <div class="g-recaptcha"> - Google draws a fixed
+// 304x78 widget; only the page around it is reset so it sits flush in the iframe.
+export const reCaptchaFieldCss = `
+  ${documentReset}
+  .g-recaptcha { margin: 0 !important; }
+`;
+
 export const cvvFieldCss = `
   ${documentReset}
   .cvvField { ${fieldBase} font-variant-numeric: tabular-nums; }

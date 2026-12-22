@@ -25,6 +25,16 @@ interface EventMap {
 type Listener<K extends keyof EventMap> = (payload: EventMap[K]) => void;
 
 /**
+ * Sends CSS straight to CardCom's reCAPTCHA iframe, which applies any message it receives as a <style>.
+ * The master frame also forwards `reCaptchaFieldCSS` during `init`, but that message is usually lost:
+ * the captcha page registers its listener only after Google's api.js has downloaded, which is later
+ * than `init`. Call this from the iframe's load event - by then the listener exists.
+ */
+export function postCaptchaFrameCss(captchaWindow: Window | null, css: string, cardcomOrigin: string) {
+  captchaWindow?.postMessage(css, cardcomOrigin);
+}
+
+/**
  * Owns the postMessage wire protocol with CardCom's OpenFields master iframe.
  * This is the only place in the app that speaks postMessage directly — every
  * component goes through the useOpenFields hook, which wraps this class.

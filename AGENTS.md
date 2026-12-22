@@ -24,9 +24,9 @@ memory and has no auth.
 
 1. **Credentials stay on the server.** `ApiName` and `ApiPassword` never reach the browser, logs or the repository
    (`ApiName` alone can call `LowProfile/Create` and `GetLpResult`). Don't send `apiName` in `init`.
-2. **Every CardCom iframe has `allow="payment"`** (master, card number, CVV, Apple Pay, Google Pay).
+2. **Every CardCom iframe has `allow="payment"`** (master, card number, CVV, reCAPTCHA, Apple Pay, Google Pay).
 3. **The master iframe is required** in every flow; its `name` **and** `id` must be exactly `CardComMasterFrame`.
-   The other names must be exact too: `CardComCardNumber`, `CardComCvv`, `CardComApplePay`, `CardComGooglePay`.
+   The other names must be exact too: `CardComCardNumber`, `CardComCvv`, `CardComApplePay`, `CardComGooglePay`, `CardComCaptchaIframe`.
 4. **Load CardCom's 3DS script on the checkout page:** `<script src="https://secure.cardcom.solutions/External/OpenFields/3DS.js"></script>`.
    Without it, card payments on a 3DS terminal never complete.
 5. **Create a fresh LowProfile for every checkout visit** and after the current one is closed (paid, final decline 99999,
@@ -62,6 +62,7 @@ If the store has no backend or no persistent orders table, stop and tell the use
 | `HandleEror`: fixable errors stay on the form, a closed LowProfile (99999) ends the attempt | `apps/web/src/hooks/useOpenFields.ts`, `apps/web/src/components/checkout/CheckoutPage.tsx` |
 | 3D Secure: loading `3DS.js`; master iframe `id` | `apps/web/src/main.tsx`, `apps/web/src/components/checkout/CardFieldsFrame.tsx` |
 | Card number + CVV iframes and their CSS | `apps/web/src/components/checkout/CardFieldsFrame.tsx`, `apps/web/src/styles/iframeFieldCss.ts` |
+| reCAPTCHA iframe (`CardComCaptchaIframe`), `reCaptchaFieldCSS`, `reCaptcha` validation | `apps/web/src/components/checkout/ReCaptchaFrame.tsx`, `apps/web/src/hooks/useOpenFields.ts` |
 | Apple Pay / Google Pay iframes, revealed on `initialized` | `apps/web/src/components/checkout/ApplePayFrame.tsx`, `GooglePayFrame.tsx`, `WalletButtonRow.tsx` |
 | Bit button (redirect to `UrlToBit`) | `apps/web/src/components/checkout/BitButton.tsx` |
 | Languages (LowProfile `Language`, iframe `?language=`, `init`) | `apps/web/src/i18n/`, `server/src/languages.js` |

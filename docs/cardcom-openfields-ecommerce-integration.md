@@ -57,6 +57,7 @@ Your checkout page
 ├── CardComMasterFrame   (REQUIRED, hidden — orchestrates every flow via postMessage)
 ├── CardComCardNumber    (required for card payments — secure card-number input)
 ├── CardComCvv           (required for card payments — secure CVV input)
+├── CardComCaptchaIframe (card payments on a terminal with captcha enabled — reCAPTCHA, see §2.1)
 ├── CardComGooglePay     (optional, visible — renders the Google Pay button + runs its sheet)
 ├── CardComApplePay      (optional, visible — renders the Apple Pay button + runs its sheet)
 └── Bit button           (optional — NOT an iframe; your own button that redirects to UrlToBit)
@@ -83,6 +84,7 @@ Your checkout page
 | Master | `https://secure.cardcom.solutions/api/OpenFields/Master` |
 | Card number | `https://secure.cardcom.solutions/api/OpenFields/CardNumber` |
 | CVV | `https://secure.cardcom.solutions/api/OpenFields/CVV` |
+| reCAPTCHA | `https://secure.cardcom.solutions/api/OpenFields/ReCaptcha` |
 | Google Pay | `https://secure.cardcom.solutions/api/OpenFields/GooglePay?terminalNumber=YOUR_TERMINAL_NUMBER` |
 | Apple Pay | `https://secure.cardcom.solutions/api/OpenFields/ApplePay?terminalNumber=YOUR_TERMINAL_NUMBER` |
 
@@ -400,6 +402,19 @@ window.addEventListener('message', (event) => {
 
 `isDeveloperError: true` is sent only when `init` had no `lowProfileCode`. While a card payment is in progress, another `doTransaction` is ignored.
 
+#### reCAPTCHA (terminals with captcha enabled)
+When captcha is enabled for the terminal (LowProfile page settings, or CardCom's rate-limit protection), the payer must solve a captcha before a card payment. If captcha is not enabled, CardCom ignores the token, so the iframe does no harm there.
+```html
+<iframe name="CardComCaptchaIframe"
+        src="https://secure.cardcom.solutions/api/OpenFields/ReCaptcha?language=en"
+        allow="payment" width="304" height="78" scrolling="no" style="border:0"></iframe>
+```
+- The `name` must be exactly `CardComCaptchaIframe`: the master frame finds the iframe by that name.
+- Render it together with the master frame. During `init`, the master frame sends `reCaptchaFieldCSS` to it, but that message is usually lost: the captcha page starts listening only after Google's script has loaded. **Also post the CSS yourself in the iframe's `load` event**: `captchaIframe.contentWindow.postMessage(css, 'https://secure.cardcom.solutions')`. The page applies any string it receives as a `<style>`. Without it, the browser's default 8px `body` margin shifts the widget and the iframe cuts its right and bottom edges.
+- The captcha sends its token straight to the master frame, which adds it to the charge. You don't handle the token.
+- The master frame reports the state as `handleValidations` with `field: 'reCaptcha'`: `isValid: true` when solved, `false` when it expires. Show a message on `false`.
+- Google's widget has a fixed size of 304×78. On very narrow screens, scale the iframe down instead of clipping it.
+
 ### 2.2 Scenario B — Apple Pay & Google Pay (wallet iframes)
 
 No card-number/CVV iframes needed. Each wallet renders its **native** button inside its own visible iframe and runs the sheet there. There is **no** trigger message — the user clicks the real button inside the iframe.
@@ -599,6 +614,7 @@ Apple Pay on the web only works from a **registered merchant domain**. Before Ap
 | `screenWidth`/`screenHeight`/`screenColorDepth` | string | recommended | From `screen.*` (`3DS.js` also supplies them) |
 | `cardFieldCSS` | string | no | CSS into the card-number iframe |
 | `cvvFieldCSS` | string | no | CSS into the CVV iframe |
+| `reCaptchaFieldCSS` | string | no | CSS into the reCAPTCHA iframe (`CardComCaptchaIframe`) |
 | `placeholder` / `cvvPlaceholder` | string | no | Field placeholders |
 | `googlePayButton` | object | no | `{ buttonColor, buttonType, buttonSizeMode, buttonRadius, buttonLocale }` — see §2.3 |
 | `applePayButton` | object | no | `{ type, buttonstyle, locale, radius }` — see §2.3 |
@@ -631,7 +647,7 @@ Every outbound message except `ready` carries `lowProfileCode` (except the `Hand
 
 **`ready`** — `{ action:'ready' }`. Sent **once**, as soon as the master script runs - register your listener before the iframe loads. The trigger for sending `init`.
 **`initialized`** — `{ isApplePayAvailable, isGooglePayAvailable, applePayUnavailable?, googlePayUnavailable? }`. First sent when the LowProfile settings load (= a LowProfile with this code exists; it may still be expired or already paid), even with no wallet iframes on the page. May fire more than once; treat as idempotent and reveal/hide wallets by the latest flags. `xxxUnavailable` = `{ reason, message, domain? }` while that wallet is unavailable (reasons in §2.2).
-**`handleValidations`** — `{ field: 'cardNumber'|'cvv', isValid }`. Sent after `validateCardNumber`/`validateCvv` and when a field loses focus.
+**`handleValidations`** — `{ field: 'cardNumber'|'cvv'|'reCaptcha', isValid }`. Sent after `validateCardNumber`/`validateCvv` and when a field loses focus; for `reCaptcha`, when the captcha is solved (`true`) or expires (`false`).
 **`HandleSubmit`** — success: `{ data: { IsSuccess, ResponseCode, Description, InternalDealNumber, DocumentNumber, DocumentType, DocumentLink, IsSessionClosed, IsDeveloperError, IsInputError, redirectUrl } }`. Not proof of payment - verify on the server.
 **`HandleEror`** — failure: `{ isError:true, message: string|string[], ResponseCode, redirectUrl?, isDeveloperError? }`. Codes in §2.1 *Result* - `ResponseCode: 0` here is a decline, not success.
 **`isApplePayAvailable`** / **`isGooglePayAvailable`** — `{ result: boolean, unavailable?: { reason, message, domain? } }` (query response).
@@ -648,6 +664,7 @@ Every outbound message except `ready` carries `lowProfileCode` (except the `Hand
 - [ ] A fresh LowProfile per checkout visit and after the current one is closed; `apiName` / `ApiPassword` never sent from the browser.
 - [ ] All CardCom iframes carry `allow="payment"`; the master iframe has `name` and `id` `CardComMasterFrame`.
 - [ ] `3DS.js` loaded on the checkout page; `doTransaction` sends email or phone.
+- [ ] reCAPTCHA iframe `CardComCaptchaIframe` rendered with the master frame (`allow="payment"`); `handleValidations` `reCaptcha` `false` shows a message.
 - [ ] `postMessage` uses target origin `https://secure.cardcom.solutions`; incoming messages are checked by `event.origin`.
 - [ ] Card flow: `ready` → `init` → validation → `doTransaction` → result; `HandleEror` shows the message and lets the payer retry.
 - [ ] Apple Pay + Google Pay iframes embedded, revealed on `initialized`, buttons styled (type/color/locale) per §2.3.
