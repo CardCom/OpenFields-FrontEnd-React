@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { OpenFieldsClient } from '../lib/openFieldsClient';
-import { cardFieldCss, cvvFieldCss } from '../styles/iframeFieldCss';
+import { OpenFieldsClient, postCaptchaFrameCss } from '../lib/openFieldsClient';
+import { cardFieldCss, cvvFieldCss, reCaptchaFieldCss } from '../styles/iframeFieldCss';
 import { config } from '../config';
 import { language, t } from '../i18n';
 import type { CardOwnerDetails, DoTransactionPayload, HandleSubmitData } from '../types/openfields';
@@ -13,7 +13,7 @@ export interface SubmitError {
 }
 
 /**
- * React adapter over OpenFieldsClient. Owns the five OpenFields iframe refs and
+ * React adapter over OpenFieldsClient. Owns the six OpenFields iframe refs and
  * exposes plain state + actions — no component below this talks postMessage directly.
  */
 export function useOpenFields(lowProfileCode: string | null) {
@@ -22,6 +22,7 @@ export function useOpenFields(lowProfileCode: string | null) {
   const cvvFrameRef = useRef<HTMLIFrameElement>(null);
   const applePayFrameRef = useRef<HTMLIFrameElement>(null);
   const googlePayFrameRef = useRef<HTMLIFrameElement>(null);
+  const captchaFrameRef = useRef<HTMLIFrameElement>(null);
   const clientRef = useRef<OpenFieldsClient | null>(null);
 
   const [status, setStatus] = useState<OpenFieldsStatus>('connecting');
@@ -30,6 +31,8 @@ export function useOpenFields(lowProfileCode: string | null) {
   const [isGooglePayAvailable, setIsGooglePayAvailable] = useState(false);
   const [cardValid, setCardValid] = useState<boolean | null>(null);
   const [cvvValid, setCvvValid] = useState<boolean | null>(null);
+  /** reCAPTCHA solved (true) / expired or not solved (false); null until the master frame reports it. */
+  const [captchaValid, setCaptchaValid] = useState<boolean | null>(null);
   const [result, setResult] = useState<HandleSubmitData | null>(null);
   const [error, setError] = useState<SubmitError | null>(null);
   /** An error the payer can fix and retry on the same LowProfile - shown on the form. */
@@ -52,6 +55,7 @@ export function useOpenFields(lowProfileCode: string | null) {
           screenColorDepth: String(window.screen.colorDepth),
           cardFieldCSS: cardFieldCss,
           cvvFieldCSS: cvvFieldCss,
+          reCaptchaFieldCSS: reCaptchaFieldCss,
           placeholder: t('cardNumber'),
           cvvPlaceholder: t('cvv'),
           googlePayButton: {
@@ -73,6 +77,7 @@ export function useOpenFields(lowProfileCode: string | null) {
       client.on('validation', ({ field, isValid }) => {
         if (field === 'cardNumber') setCardValid(isValid);
         if (field === 'cvv') setCvvValid(isValid);
+        if (field === 'reCaptcha') setCaptchaValid(isValid);
       }),
       client.on('submitResult', (data) => {
         // The card flow can redirect too, not just Bit — honor it if present.
@@ -123,6 +128,11 @@ export function useOpenFields(lowProfileCode: string | null) {
     clientRef.current?.setCardOwnerDetails(details);
   }
 
+  /** onLoad of the reCAPTCHA iframe: style it ourselves - see postCaptchaFrameCss. */
+  function styleCaptchaFrame() {
+    postCaptchaFrameCss(captchaFrameRef.current?.contentWindow ?? null, reCaptchaFieldCss, config.cardcomOrigin);
+  }
+
   return {
     status,
     walletsChecked,
@@ -130,6 +140,7 @@ export function useOpenFields(lowProfileCode: string | null) {
     isGooglePayAvailable,
     cardValid,
     cvvValid,
+    captchaValid,
     result,
     error,
     formError,
@@ -138,8 +149,10 @@ export function useOpenFields(lowProfileCode: string | null) {
     cvvFrameRef,
     applePayFrameRef,
     googlePayFrameRef,
+    captchaFrameRef,
     submit,
     setCardOwnerDetails,
+    styleCaptchaFrame,
   };
 }
 

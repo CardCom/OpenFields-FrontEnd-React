@@ -9,6 +9,7 @@ import { SuccessScreen } from '../status/SuccessScreen';
 import { ErrorScreen } from '../status/ErrorScreen';
 import { BillingDetailsForm, type BillingDetails } from './BillingDetailsForm';
 import { CardFieldsFrame } from './CardFieldsFrame';
+import { ReCaptchaFrame } from './ReCaptchaFrame';
 import { WalletButtonRow } from './WalletButtonRow';
 
 export function CheckoutPage() {
@@ -70,6 +71,7 @@ export function CheckoutPage() {
           <h2 className="mb-4 text-lg font-semibold text-slate-900">{t('payWithCard')}</h2>
           <BillingDetailsForm value={billing} onChange={setBilling} />
           <CardFieldsFrame openFields={openFields} expiration={expiration} onExpirationChange={setExpiration} />
+          <ReCaptchaFrame openFields={openFields} />
           {openFields.formError && (
             <p role="alert" data-testid="payment-error" className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
               {openFields.formError.message || t('paymentNotCompleted')}
